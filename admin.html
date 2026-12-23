@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Fiori Decorz Admin</title>
+<style>
+body{font:16px/1.5 sans-serif;max-width:640px;margin:auto;padding:16px;color:#35274f;background:#f6f2fd}
+fieldset{border:2px solid #cbb8f0;border-radius:14px;background:#fff;margin:0 0 16px;padding:12px}
+label{display:block;margin:8px 0;font-weight:700}
+input,textarea{display:block;box-sizing:border-box;width:100%;font:inherit;padding:8px;border:1px solid #cbb8f0;border-radius:8px}
+input[type=color]{height:44px;padding:2px}
+img{max-width:180px;border-radius:8px}
+button{font:700 16px sans-serif;background:#6c4fb0;color:#fff;border:0;border-radius:30px;padding:12px 22px;margin:4px 0;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Website admin</h1>
+<p id="msg" role="status">Paste your GitHub key once to start.</p>
+<div id="login"><input type="text" id="where" placeholder="GitHub username/repository" autocapitalize="off" autocomplete="off"><input type="password" id="key" placeholder="GitHub key" autocomplete="off"><button id="go">Log in</button></div>
+<button id="out" hidden>Log out</button>
+<noscript><p>This preview cannot run the editor. Open this page from your website link in Safari or Chrome.</p></noscript>
+<div id="form"></div>
+<script>
+let doc;
+const $=id=>document.getElementById(id), q=s=>doc.querySelector(s), all=s=>[...doc.querySelectorAll(s)];
+function make(tag,props,parent){const e=Object.assign(document.createElement(tag),props);parent.append(e);return e}
+function group(title){const f=make('fieldset',{},$('form'));make('legend',{textContent:title},f);return f}
+function field(box,name,value,save,tag='input',type){
+  const l=make('label',{textContent:name},box),i=make(tag,{},l);
+  if(type)i.type=type;
+  i.value=value;i.oninput=()=>save(i.value);
+}
+function text(box,name,el,tag){if(el)field(box,name,el.textContent,v=>el.textContent=v,tag)}
+function photo(file,done){
+  const im=new Image();
+  im.onload=()=>{
+    const c=make('canvas',{width:960,height:720},document.createDocumentFragment());
+    const s=Math.max(960/im.width,720/im.height),w=im.width*s,h=im.height*s;
+    c.getContext('2d').drawImage(im,(960-w)/2,(720-h)/2,w,h);
+    URL.revokeObjectURL(im.src);done(c.toDataURL('image/jpeg',.82));
+  };
+  im.onerror=()=>alert('That photo could not be opened. Please use a JPG or PNG.');
+  im.src=URL.createObjectURL(file);
+}
+function picker(box,name,done){
+  const l=make('label',{textContent:name},box),i=make('input',{type:'file',accept:'image/*'},l);
+  i.onchange=()=>i.files[0]&&photo(i.files[0],done);
+}
+function render(){
+  $('form').textContent='';
+  let g=group('Home and About');
+  text(g,'Main heading',q('h1'));
+  text(g,'Text under heading',q('.hero p'),'textarea');
+  text(g,'About us',q('#about p'),'textarea');
+  g=group('Services and booking steps');
+  all('.card, ol.grid li').forEach(c=>{text(g,'Title',c.querySelector('h3'));text(g,'Details',c.querySelector('p'),'textarea')});
+  g=group('Contact');
+  const tel=q('a[href^="tel:"]'),wa=q('a[href*="wa.me"]'),ig=q('a[href*="instagram.com"]');
+  field(g,'Phone with country code',tel.querySelector('b').textContent,v=>{
+    const n=v.replace(/\D/g,'');tel.querySelector('b').textContent=v;tel.setAttribute('href','tel:+'+n);wa.setAttribute('href','https://wa.me/'+n)});
+  field(g,'Instagram username',ig.querySelector('b').textContent.replace('@',''),v=>{
+    const u=v.replace(/[^\w.]/g,'');ig.querySelector('b').textContent='@'+u;ig.setAttribute('href','https://instagram.com/'+u)});
+  g=group('Colours');
+  let st=q('#admin-colours');
+  const cur=(n,d)=>st?.textContent.match(new RegExp(n+':(#\\w{6})'))?.[1]||d;
+  let lav=cur('--lav','#cbb8f0'),deep=cur('--deep','#6c4fb0');
+  const paint=()=>{if(!st){st=doc.createElement('style');st.id='admin-colours';doc.head.append(st)}st.textContent=`:root{--lav:${lav};--deep:${deep}}`};
+  field(g,'Light colour',lav,v=>{lav=v;paint()},'input','color');
+  field(g,'Button colour',deep,v=>{deep=v;paint()},'input','color');
+  g=group('Projects');
+  all('.slide').forEach(s=>{
+    const box=make('fieldset',{},g),img=s.querySelector('img'),view=make('img',{src:img.src,alt:''},box);
+    picker(box,'Change photo',d=>{img.setAttribute('src',d);view.src=d});
+    text(box,'Title',s.querySelector('h3'));
+    field(box,'Description',s.querySelector('p').textContent,v=>{s.querySelector('p').textContent=v;img.alt=v},'textarea');
+    make('button',{textContent:'Remove project',onclick:()=>{
+      if(all('.slide').length>1&&confirm('Remove this project?')){s.remove();render()}}},box);
+  });
+  picker(g,'Add a new project photo',d=>{
+    const s=all('.slide')[0].cloneNode(true);
+    s.querySelector('img').setAttribute('src',d);
+    s.querySelector('h3').textContent='New project';
+    s.querySelector('p').textContent='Describe this project.';
+    q('.track').append(s);render();
+  });
+  make('button',{textContent:'Save to website',onclick:e=>save(e.target)},$('form'));
+}
+async function save(btn){
+  const n=all('.slide').length;
+  let st=q('#admin-slides');
+  if(!st){st=doc.createElement('style');st.id='admin-slides';doc.head.append(st)}
+  let k='';
+  for(let i=0;i<n;i++)k+=`${i*100/n}%,${(i+.8)*100/n}%{transform:translateX(-${i*100}%)}`;
+  st.textContent=n>1?`.track{animation:rotate-slides ${n*4}s ease-in-out infinite}@keyframes rotate-slides{${k}100%{transform:translateX(0)}}`:'.track{animation:none}';
+  btn.disabled=true;$('msg').textContent='Saving…';
+  try{
+    const blob=new Blob(['<!doctype html>\n'+doc.documentElement.outerHTML]);
+    const data=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(blob)});
+    const res=await api('/contents/index.html',{method:'PUT',body:JSON.stringify({message:'Update website',content:data,sha})});
+    sha=(await res.json()).content.sha;
+    $('msg').textContent='Saved. Your website will update in a few minutes.';alert($('msg').textContent);
+  }catch(e){$('msg').textContent='Not saved. '+e.message;alert($('msg').textContent)}
+  btn.disabled=false;
+}
+let where='';
+const parts=location.pathname.split('/');
+if(location.hostname.endsWith('.github.io')){const o=location.hostname.split('.')[0];where=o+'/'+(parts.length>2?parts[1]:o+'.github.io')}
+try{where=where||localStorage.getItem('fioriRepo')||''}catch(e){}
+$('where').value=where;
+let key='',sha;
+try{key=localStorage.getItem('fioriKey')||''}catch(e){}
+async function api(path,opt={},type='application/vnd.github+json'){
+  const r=await fetch(`https://api.github.com/repos/${where}${path}`,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+key,Accept:type}});
+  if(r.ok)return r;
+  throw Error({401:'The key is wrong or has expired. Log out and paste a new one.',403:'The key needs Contents: Read and write permission.',404:'index.html was not found, or the key cannot see this repository.',409:'The website changed elsewhere. Reload this page and try again.'}[r.status]||'GitHub error '+r.status);
+}
+async function start(){
+  $('out').hidden=false;$('login').hidden=true;$('msg').textContent='Loading your website…';
+  try{
+    sha=(await(await api('/contents/index.html',{},'application/vnd.github.object+json')).json()).sha;
+    const html=await(await api('/git/blobs/'+sha,{},'application/vnd.github.raw+json')).text();
+    doc=new DOMParser().parseFromString(html,'text/html');
+    render();$('msg').textContent='Make your changes, then tap Save to website at the bottom.';
+    try{localStorage.setItem('fioriKey',key);localStorage.setItem('fioriRepo',where)}catch(e){}
+  }catch(e){$('msg').textContent=e.message;$('login').hidden=false}
+}
+$('go').onclick=()=>{key=$('key').value.trim();where=$('where').value.trim();if(key&&/^[\w.-]+\/[\w.-]+$/.test(where))start();else $('msg').textContent='Enter username/repository and your key.'};
+$('out').onclick=()=>{try{localStorage.removeItem('fioriKey')}catch(e){}location.reload()};
+if(key&&where)start();
+</script>
+</body>
+</html>
